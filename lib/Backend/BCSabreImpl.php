@@ -14,7 +14,7 @@ use OCA\Appointments\IntervalTree\AVLIntervalTree;
 use OCA\Appointments\RangeIndex\RangeIndex;
 use OCA\DAV\CalDAV\CalDavBackend;
 use OCA\DAV\CalDAV\WebcalCaching\RefreshWebcalService;
-use OCP\IConfig;
+use OCP\IAppConfig;
 use OCP\IDBConnection;
 use Sabre\DAV\Exception\BadRequest;
 use Sabre\VObject\Recur\EventIterator;
@@ -29,19 +29,19 @@ class BCSabreImpl implements IBackendConnector
     const TIME_FORMAT_NO_Z = "Ymd\THis";
 
     private CalDavBackend $backend;
-    private IConfig $config;
+    private IAppConfig $appConfig;
     private BackendUtils $utils;
     private LoggerInterface $logger;
     private IDBConnection $db;
 
     public function __construct(CalDavBackend   $backend,
-                                IConfig         $config,
+                                IAppConfig      $appConfig,
                                 BackendUtils    $utils,
                                 IDBConnection   $db,
                                 LoggerInterface $logger)
     {
         $this->backend = $backend;
-        $this->config = $config;
+        $this->appConfig = $appConfig;
         $this->utils = $utils;
         $this->db = $db;
         $this->logger = $logger;
@@ -116,7 +116,7 @@ class BCSabreImpl implements IBackendConnector
 
         // Get free/available spots
         $str_out = '';
-        // '_'ts_mode(1byte)ses_time(4bytes)dates(8bytes)uri(no extension)
+        // '_'ts_mode(1byte)ses_time(4bytes)dates(8bytes)uri
         $ses_info = '_1' . pack("L", time());
 
 //        $showET = $settings[BackendUtils::PSN_END_TIME];
@@ -216,7 +216,7 @@ class BCSabreImpl implements IBackendConnector
 
                         $str_out .= $ts_pref . $s_ts
                             . ($showET ? ":" . $e_ts : "")
-                            . ':' . $this->utils->encrypt($ses_info . pack("LL", $s_ts, $e_ts) . substr($row['uri'], 0, -4), $key) . $atl . ',';
+                            . ':' . $this->utils->encrypt($ses_info . pack("LL", $s_ts, $e_ts) . $row['uri'], $key) . $atl . ',';
                     }
                 }
                 $it->next();
@@ -275,7 +275,7 @@ class BCSabreImpl implements IBackendConnector
     function queryTemplate($cms, $start, $end, $userId, $pageId): ?string
     {
 
-        $key = hex2bin($this->config->getAppValue(Application::APP_ID, 'hk'));
+        $key = hex2bin($this->appConfig->getValueString(Application::APP_ID,'hk'));
         if (empty($key)) {
             $this->logger->error("Can't find hkey");
             return null;
@@ -695,7 +695,7 @@ class BCSabreImpl implements IBackendConnector
         if ($no_uri) {
             $key = ''; // add end_time instead of uri
         } else {
-            $key = hex2bin($this->config->getAppValue(Application::APP_ID, 'hk'));
+            $key = hex2bin($this->appConfig->getValueString(Application::APP_ID,'hk'));
             if (empty($key)) {
                 $this->logger->error("Can't find hkey");
                 return null;
